@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYS CORE // MATRIX</title>
+
+<!-- xterm.js -->
+<link  rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css"/>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ════════════════════════════════════════════════
+   DESIGN TOKENS  ─  GitHub Dark + Plasma Blue
+   ════════════════════════════════════════════════ */
+:root {
+  --void       : #010409;
+  --surface    : #0d1117;
+  --elevated   : #161b22;
+  --raised     : #1c2128;
+  --border     : #30363d;
+  --border-soft: #21262d;
+  --text       : #c9d1d9;
+  --text-muted : #8b949e;
+  --text-subtle: #484f58;
+  --accent     : #58a6ff;
+  --plasma-1   : #00d4ff;
+  --plasma-2   : #0070f3;
+  --plasma-3   : #1a56db;
+  --plasma-4   : #7c3aed;
+  --success    : #3fb950;
+  --warn       : #d29922;
+  --danger     : #f85149;
+  --private    : #bc8cff;
+
+  --glow-xs    : 0 0 4px  rgba(0,212,255,.25);
+  --glow-sm    : 0 0 8px  rgba(0,212,255,.35);
+  --glow-md    : 0 0 16px rgba(0,212,255,.45);
+  --glow-lg    : 0 0 30px rgba(0,212,255,.55);
+
+  --header-h   : 56px;
+  --status-h   : 26px;
+  --sidebar-w  : 285px;
+  --chat-w     : 345px;
+  --radius     : 6px;
+
+  --font-mono  : 'JetBrains Mono', 'Fira Code', monospace;
+  --font-ui    : 'Inter', system-ui, sans-serif;
+}
+
+/* ════════════════════════════════════════════════
+   RESET / BASE
+   ════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%; width: 100%;
+  background: var(--void);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--plasma-3); }
+
+/* ════════════════════════════════════════════════
+   PLASMA HEADER
+   ════════════════════════════════════════════════ */
+#plasma-header {
+  position: relative;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-soft);
+  overflow: hidden;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+#plasma-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .85;
+}
+
+/* Scanline overlay */
+#plasma-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,.06) 2px,
+    rgba(0,0,0,.06) 4px
+  );
+  pointer-events: none;
+}
+
+.header-logo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.logo-mark {
+  width: 32px; height: 32px;
+  border: 1.5px solid var(--plasma-1);
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 14px; font-weight: 700;
+  color: var(--plasma-1);
+  box-shadow: var(--glow-sm), inset 0 0 8px rgba(0,212,255,.1);
+  animation: logo-pulse 3s ease-in-out infinite;
+}
+@keyframes logo-pulse {
+  0%,100% { box-shadow: var(--glow-sm), inset 0 0 8px rgba(0,212,255,.1); }
+  50%      { box-shadow: var(--glow-md), inset 0 0 12px rgba(0,212,255,.2); }
+}
+.logo-text {
+  display: flex; flex-direction: column;
+  line-height: 1.15;
+}
+.logo-title {
+  font-family: var(--font-mono);
+  font-size: 13px; font-weight: 700;
+  color: var(--plasma-1);
+  text-shadow: 0 0 12px rgba(0,212,255,.8);
+  letter-spacing: .08em;
+}
+.logo-sub {
+  font-size: 9px; font-weight: 400;
+  color: var(--text-subtle);
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.header-pills {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.pill {
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px 8px;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: all .2s;
+}
+.pill .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-subtle);
+}
+.pill.active .dot { background: var(--success); box-shadow: 0 0 6px var(--success); animation: dot-pulse 2s infinite; }
+.pill.warn   .dot { background: var(--warn); }
+.pill.plasma .dot { background: var(--plasma-1); box-shadow: 0 0 6px var(--plasma-1); animation: dot-pulse 1.5s infinite; }
+@keyframes dot-pulse {
+  0%,100% { opacity:1; } 50% { opacity:.4; }
+}
+
+.header-remote-btn {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: linear-gradient(135deg, var(--plasma-3), var(--plasma-2));
+  border: none; border-radius: var(--radius);
+  color: #fff;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  cursor: pointer;
+  letter-spacing: .05em;
+  box-shadow: var(--glow-xs);
+  transition: all .2s;
+}
+.header-remote-btn:hover {
+  box-shadow: var(--glow-sm);
+  transform: translateY(-1px);
+}
+
+/* ════════════════════════════════════════════════
+   STATUS BAR
+   ════════════════════════════════════════════════ */
+#status-bar {
+  height: var(--status-h);
+  background: var(--elevated);
+  border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 14px;
+  font-family: var(--font-mono); font-size: 10px;
+  color: var(--text-subtle);
+  flex-shrink: 0;
+}
+.status-item { display: flex; align-items: center; gap: 5px; }
+.status-item .label { color: var(--text-subtle); }
+.status-item .val   { color: var(--text-muted); }
+.status-item .val.bright { color: var(--plasma-1); text-shadow: 0 0 6px rgba(0,212,255,.5); }
+
+/* ════════════════════════════════════════════════
+   LAYOUT  –  three-column
+   ════════════════════════════════════════════════ */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+#main-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ════════════════════════════════════════════════
+   LEFT SIDEBAR
+   ════════════════════════════════════════════════ */
+#sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.side-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+.side-tab {
+  flex: 1;
+  padding: 8px 4px;
+  font-size: 11px; font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+  border-bottom: 2px solid transparent;
+  transition: all .2s;
+  letter-spacing: .02em;
+}
+.side-tab:hover  { color: var(--text); }
+.side-tab.active { color: var(--plasma-1); border-bottom-color: var(--plasma-1); text-shadow: 0 0 8px rgba(0,212,255,.5); }
+
+.side-panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+.side-panel.hidden { display: none; }
+
+.side-search {
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+.side-search input {
+  width: 100%;
+  padding: 6px 10px;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-ui);
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.side-search input:focus {
+  border-color: var(--plasma-2);
+  box-shadow: var(--glow-xs);
+}
+.side-search input::placeholder { color: var(--text-subtle); }
+
+.side-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+}
+
+/* ── Repo Cards ── */
+.repo-card {
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  margin-bottom: 5px;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+  overflow: hidden;
+}
+.repo-card::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--border-soft);
+  transition: background .2s, box-shadow .2s;
+}
+.repo-card:hover {
+  border-color: var(--plasma-2);
+  box-shadow: var(--glow-xs);
+}
+.repo-card:hover::before {
+  background: var(--plasma-1);
+  box-shadow: var(--glow-sm);
+}
+
+.repo-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.repo-name { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--accent); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.repo-private { font-size: 9px; padding: 1px 5px; border-radius: 10px; background: rgba(124,58,237,.2); color: var(--private); border: 1px solid rgba(124,58,237,.3); }
+.repo-public  { font-size: 9px; padding: 1px 5px; border-radius: 10px; background: rgba(63,185,80,.1); color: var(--success); border: 1px solid rgba(63,185,80,.2); }
+.repo-meta { display: flex; align-items: center; gap: 8px; color: var(--text-subtle); font-size: 10px; flex-wrap: wrap; }
+.repo-lang { display: flex; align-items: center; gap: 3px; }
+.lang-dot  { width: 8px; height: 8px; border-radius: 50%; }
+.repo-desc { font-size: 10px; color: var(--text-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.repo-actions {
+  display: flex; gap: 4px; margin-top: 6px;
+  opacity: 0; transition: opacity .2s;
+}
+.repo-card:hover .repo-actions { opacity: 1; }
+.btn-xs {
+  padding: 2px 7px;
+  font-size: 10px; font-family: var(--font-mono);
+  border-radius: 4px; border: none; cursor: pointer;
+  transition: all .15s;
+}
+.btn-open  { background: var(--plasma-2); color: #fff; }
+.btn-open:hover  { background: var(--plasma-1); color: var(--void); box-shadow: var(--glow-xs); }
+.btn-sync  { background: var(--elevated); color: var(--text-muted); border: 1px solid var(--border-soft); }
+.btn-sync:hover  { border-color: var(--success); color: var(--success); }
+.btn-push  { background: var(--elevated); color: var(--text-muted); border: 1px solid var(--border-soft); }
+.btn-push:hover  { border-color: var(--accent); color: var(--accent); }
+.btn-clone { background: var(--elevated); color: var(--text-muted); border: 1px solid var(--border-soft); }
+.btn-clone:hover { border-color: var(--plasma-1); color: var(--plasma-1); }
+
+.branch-badge {
+  font-size: 9px; padding: 1px 5px;
+  background: rgba(88,166,255,.1);
+  border: 1px solid rgba(88,166,255,.2);
+  border-radius: 10px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+.dirty-badge {
+  font-size: 9px; padding: 1px 5px;
+  background: rgba(210,153,34,.1);
+  border: 1px solid rgba(210,153,34,.2);
+  border-radius: 10px;
+  color: var(--warn);
+}
+
+/* ── Session Cards ── */
+.sessions-section { flex-shrink: 0; border-top: 1px solid var(--border-soft); }
+.sessions-title {
+  padding: 8px 10px 4px;
+  font-size: 10px; font-weight: 600;
+  color: var(--text-subtle);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.session-card {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 8px 5px;
+  padding: 7px 10px;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all .2s;
+}
+.session-card:hover { border-color: var(--plasma-1); box-shadow: var(--glow-xs); }
+.session-card.active-session {
+  border-color: var(--plasma-1);
+  background: rgba(0,212,255,.05);
+  box-shadow: var(--glow-xs);
+}
+.session-pulse {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--plasma-1);
+  box-shadow: 0 0 5px var(--plasma-1);
+  animation: dot-pulse 2s infinite;
+  flex-shrink: 0;
+}
+.session-name {
+  flex: 1; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.session-meta { font-size: 10px; color: var(--text-subtle); }
+.session-kill {
+  padding: 1px 5px; font-size: 10px; border-radius: 3px;
+  background: transparent; border: 1px solid var(--border-soft);
+  color: var(--text-subtle); cursor: pointer; transition: all .15s;
+}
+.session-kill:hover { border-color: var(--danger); color: var(--danger); }
+
+/* ════════════════════════════════════════════════
+   CENTER — TERMINAL
+   ════════════════════════════════════════════════ */
+#terminal-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--void);
+  border-right: 1px solid var(--border-soft);
+}
+
+.terminal-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px;
+  background: var(--elevated);
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+.terminal-session-name {
+  font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-muted); flex: 1;
+}
+.terminal-session-name span {
+  color: var(--plasma-1);
+  text-shadow: 0 0 6px rgba(0,212,255,.4);
+}
+
+.terminal-controls { display: flex; gap: 5px; }
+.term-ctrl {
+  padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
+  border-radius: 4px; border: 1px solid var(--border-soft);
+  background: var(--elevated); color: var(--text-muted);
+  cursor: pointer; transition: all .15s;
+}
+.term-ctrl:hover { border-color: var(--plasma-1); color: var(--plasma-1); }
+
+/* plasma glow on terminal container */
+#term-container {
+  flex: 1;
+  padding: 6px;
+  position: relative;
+  overflow: hidden;
+}
+#term-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(0,212,255,.06);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* xterm override for GitHub dark */
+.xterm { height: 100%; }
+.xterm-viewport { background: var(--void) !important; }
+
+/* Terminal placeholder */
+#term-placeholder {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  height: 100%; gap: 16px;
+  color: var(--text-subtle);
+}
+.term-placeholder-art {
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+  color: var(--text-subtle); text-align: center;
+  text-shadow: 0 0 8px rgba(0,212,255,.3);
+}
+.term-placeholder-hint { font-size: 12px; color: var(--text-muted); }
+
+/* ════════════════════════════════════════════════
+   RIGHT  —  AI CHAT
+   ════════════════════════════════════════════════ */
+#chat-panel {
+  width: var(--chat-w);
+  flex-shrink: 0;
+  background: var(--surface);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  background: var(--elevated);
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+.chat-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--plasma-4), var(--plasma-2));
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #fff;
+  box-shadow: var(--glow-xs);
+  flex-shrink: 0;
+}
+.chat-title { font-weight: 600; font-size: 13px; color: var(--text); }
+.chat-subtitle { font-size: 10px; color: var(--text-subtle); }
+.chat-model-badge {
+  margin-left: auto;
+  padding: 2px 7px; border-radius: 20px;
+  background: rgba(0,212,255,.08);
+  border: 1px solid rgba(0,212,255,.2);
+  font-size: 9px; font-family: var(--font-mono);
+  color: var(--plasma-1);
+}
+
+#chat-messages {
+  flex: 1; overflow-y: auto;
+  padding: 12px;
+  display: flex; flex-direction: column;
+  gap: 10px;
+}
+
+.msg {
+  display: flex; gap: 8px;
+  animation: msg-in .2s ease-out both;
+}
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.msg.user { flex-direction: row-reverse; }
+
+.msg-avatar {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+  flex-shrink: 0; margin-top: 2px;
+}
+.msg.ai   .msg-avatar { background: linear-gradient(135deg,var(--plasma-4),var(--plasma-2)); color:#fff; }
+.msg.user .msg-avatar { background: var(--raised); color: var(--text-muted); border: 1px solid var(--border-soft); }
+
+.msg-bubble {
+  max-width: 82%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px; line-height: 1.55;
+  position: relative;
+}
+.msg.ai   .msg-bubble {
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-top-left-radius: 2px;
+  color: var(--text);
+}
+.msg.user .msg-bubble {
+  background: linear-gradient(135deg, var(--plasma-3), var(--plasma-2));
+  color: #e8f4ff;
+  border-top-right-radius: 2px;
+  box-shadow: var(--glow-xs);
+}
+
+.msg-bubble code {
+  font-family: var(--font-mono); font-size: 11px;
+  background: rgba(0,0,0,.3); padding: 1px 4px;
+  border-radius: 3px; color: var(--plasma-1);
+}
+.msg-bubble pre {
+  margin: 6px 0 0;
+  background: rgba(0,0,0,.4);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 8px;
+  font-family: var(--font-mono); font-size: 10px;
+  color: var(--text-muted);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.msg-time {
+  font-size: 9px; color: var(--text-subtle);
+  margin-top: 3px;
+  text-align: right;
+}
+
+/* Typing indicator */
+.typing-bubble {
+  display: flex; align-items: center; gap: 4px;
+  padding: 10px 14px;
+}
+.typing-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--plasma-1);
+  animation: typing-bounce .8s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: .15s; }
+.typing-dot:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-bounce {
+  0%,80%,100% { transform: translateY(0); opacity:.4; }
+  40%          { transform: translateY(-5px); opacity:1; }
+}
+
+.chat-quick-cmds {
+  padding: 8px 12px 0;
+  display: flex; flex-wrap: wrap; gap: 4px;
+  flex-shrink: 0;
+}
+.qcmd {
+  padding: 3px 8px; border-radius: 12px;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  font-size: 10px; font-family: var(--font-mono);
+  color: var(--text-muted); cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.qcmd:hover { border-color: var(--plasma-1); color: var(--plasma-1); }
+
+#chat-input-bar {
+  padding: 10px 12px;
+  background: var(--elevated);
+  border-top: 1px solid var(--border-soft);
+  display: flex; gap: 7px; align-items: flex-end;
+  flex-shrink: 0;
+}
+#chat-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 8px 11px;
+  color: var(--text); font-size: 12px; font-family: var(--font-ui);
+  outline: none; resize: none;
+  min-height: 36px; max-height: 100px;
+  transition: border-color .2s, box-shadow .2s;
+  line-height: 1.4;
+}
+#chat-input:focus {
+  border-color: var(--plasma-2);
+  box-shadow: var(--glow-xs);
+}
+#chat-input::placeholder { color: var(--text-subtle); }
+#chat-send {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--plasma-3), var(--plasma-2));
+  border: none; border-radius: 7px;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .2s; flex-shrink: 0;
+  box-shadow: var(--glow-xs);
+}
+#chat-send:hover { box-shadow: var(--glow-sm); transform: scale(1.05); }
+#chat-send svg { pointer-events: none; }
+
+/* ════════════════════════════════════════════════
+   TOAST NOTIFICATIONS
+   ════════════════════════════════════════════════ */
+#toast-area {
+  position: fixed; bottom: 24px; right: 24px;
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 999;
+  pointer-events: none;
+}
+.toast {
+  padding: 9px 14px;
+  background: var(--elevated);
+  border-radius: var(--radius);
+  font-size: 12px; color: var(--text);
+  box-shadow: 0 4px 20px rgba(0,0,0,.5), var(--glow-xs);
+  animation: toast-in .2s ease-out both, toast-out .3s ease-in 3.7s both;
+  max-width: 320px;
+  border-left: 3px solid var(--plasma-1);
+  pointer-events: all;
+}
+.toast.success { border-left-color: var(--success); }
+.toast.error   { border-left-color: var(--danger); }
+.toast.warn    { border-left-color: var(--warn); }
+@keyframes toast-in  { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+@keyframes toast-out { from { opacity:1; } to { opacity:0; transform:translateX(20px); } }
+
+/* ════════════════════════════════════════════════
+   MODAL (push commit message)
+   ════════════════════════════════════════════════ */
+#modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(1,4,9,.8);
+  z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(3px);
+  display: none;
+}
+#modal-overlay.show { display: flex; }
+#modal {
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px;
+  width: 380px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5), var(--glow-xs);
+}
+.modal-title {
+  font-weight: 600; font-size: 14px; color: var(--text);
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.modal-title span { color: var(--plasma-1); font-family: var(--font-mono); }
+.modal-input {
+  width: 100%; padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius); color: var(--text);
+  font-size: 13px; outline: none;
+  transition: border-color .2s;
+}
+.modal-input:focus { border-color: var(--plasma-2); }
+.modal-actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+.modal-btn {
+  padding: 6px 16px; border-radius: var(--radius);
+  font-size: 12px; cursor: pointer; border: none; transition: all .15s;
+}
+.modal-btn.primary { background: var(--plasma-2); color: #fff; }
+.modal-btn.primary:hover { background: var(--plasma-1); color: var(--void); }
+.modal-btn.secondary { background: var(--elevated); border: 1px solid var(--border); color: var(--text-muted); }
+.modal-btn.secondary:hover { border-color: var(--text-muted); color: var(--text); }
+
+/* ════════════════════════════════════════════════
+   LANGUAGE COLORS
+   ════════════════════════════════════════════════ */
+.lang-js         { background: #f1e05a; }
+.lang-ts         { background: #3178c6; }
+.lang-python     { background: #3572A5; }
+.lang-go         { background: #00ADD8; }
+.lang-rust       { background: #dea584; }
+.lang-java       { background: #b07219; }
+.lang-cpp        { background: #f34b7d; }
+.lang-shell      { background: #89e051; }
+.lang-html       { background: #e34c26; }
+.lang-css        { background: #563d7c; }
+.lang-ruby       { background: #701516; }
+.lang-swift      { background: #F05138; }
+.lang-kotlin     { background: #7F52FF; }
+.lang-default    { background: var(--border); }
+
+/* ════════════════════════════════════════════════
+   EMPTY / LOADING STATES
+   ════════════════════════════════════════════════ */
+.empty-state {
+  padding: 24px 12px; text-align: center;
+  color: var(--text-subtle); font-size: 11px;
+  line-height: 1.7;
+}
+.empty-state .empty-icon { font-size: 24px; display: block; margin-bottom: 8px; }
+
+.loading-dots::after {
+  content: '...';
+  animation: loading-dots 1.2s infinite;
+}
+@keyframes loading-dots {
+  0%  { content: '.';   }
+  33% { content: '..';  }
+  66% { content: '...'; }
+}
+
+/* ════════════════════════════════════════════════
+   PLASMA BORDER (animated top bar)
+   ════════════════════════════════════════════════ */
+#plasma-bar {
+  height: 2px;
+  background: linear-gradient(90deg, var(--plasma-4), var(--plasma-2), var(--plasma-1), var(--plasma-2), var(--plasma-4));
+  background-size: 200% 100%;
+  animation: plasma-flow 3s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes plasma-flow {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ════════════════════════════════════════════════
+   MARKDOWN-STYLE in chat
+   ════════════════════════════════════════════════ */
+.msg-content strong { color: var(--accent); font-weight: 600; }
+.msg-content em     { color: var(--plasma-1); font-style: normal; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     PLASMA BAR
+════════════════════════════════════════════════════ -->
+<div id="plasma-bar"></div>
+
+<!-- ══════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════ -->
+<header id="plasma-header">
+  <canvas id="plasma-canvas"></canvas>
+
+  <div class="header-logo">
+    <div class="logo-mark">S//</div>
+    <div class="logo-text">
+      <div class="logo-title">SYS CORE // MATRIX</div>
+      <div class="logo-sub">Kilo AI · GitHub CLI · Remote Terminal</div>
+    </div>
+  </div>
+
+  <div class="header-pills" id="header-pills">
+    <div class="pill plasma" id="pill-remote"><span class="dot"></span>0.0.0.0:<span id="pill-port">8085</span></div>
+    <div class="pill"        id="pill-gh"    ><span class="dot"></span>GH CLI</div>
+    <div class="pill"        id="pill-ws"    ><span class="dot"></span>PTY</div>
+    <div class="pill"        id="pill-space" ><span class="dot"></span><span id="pill-space-label">workspace</span></div>
+  </div>
+
+  <button class="header-remote-btn" onclick="copyRemoteURL()">
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M1.5 3.25a2.25 2.25 0 0 1 3-2.122v4.9A2.25 2.25 0 0 1 1.5 3.25Zm2.25 4.65v8.37a.75.75 0 0 0 1.5 0v-8.37a.75.75 0 0 0-1.5 0ZM4.5.25h7.25a.75.75 0 0 1 0 1.5H4.5a.75.75 0 0 1 0-1.5Z M12 4v12a.75.75 0 0 0 1.5 0V4a.75.75 0 0 0-1.5 0Z"/>
+    </svg>
+    Remote URL
+  </button>
+</header>
+
+<!-- ══════════════════════════════════════════════════
+     STATUS BAR
+════════════════════════════════════════════════════ -->
+<div id="status-bar">
+  <span class="status-item"><span class="label">HOST</span><span class="val bright" id="sb-host">—</span></span>
+  <span class="status-item"><span class="label">SPACE</span><span class="val" id="sb-space">—</span></span>
+  <span class="status-item"><span class="label">REPOS</span><span class="val" id="sb-repos">—</span></span>
+  <span class="status-item"><span class="label">SESSIONS</span><span class="val" id="sb-sessions">—</span></span>
+  <span class="status-item" style="margin-left:auto"><span class="label">GH</span><span class="val" id="sb-gh">checking…</span></span>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MAIN BODY
+════════════════════════════════════════════════════ -->
+<div id="app">
+  <div id="main-body">
+
+    <!-- ── SIDEBAR ────────────────────────────────── -->
+    <div id="sidebar">
+      <div class="side-tabs">
+        <div class="side-tab active" id="tab-local"  onclick="sideTab('local')">Local</div>
+        <div class="side-tab"        id="tab-github" onclick="sideTab('github')">GitHub</div>
+        <div class="side-tab"        id="tab-clone"  onclick="sideTab('clone')">Clone</div>
+      </div>
+
+      <!-- Local repos panel -->
+      <div class="side-panel" id="panel-local">
+        <div class="side-search">
+          <input type="text" placeholder="Filter repos…" id="local-search" oninput="filterLocal(this.value)">
+        </div>
+        <div class="side-list" id="local-list">
+          <div class="empty-state"><span class="empty-icon">📁</span>Loading repos<span class="loading-dots"></span></div>
+        </div>
+
+        <!-- Sessions section -->
+        <div class="sessions-section" id="sessions-section">
+          <div class="sessions-title">Active Sessions</div>
+          <div id="sessions-list" style="padding:0 0 8px;">
+            <div class="empty-state" style="padding:8px 12px;">No active sessions</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GitHub panel -->
+      <div class="side-panel hidden" id="panel-github">
+        <div class="side-search">
+          <input type="text" placeholder="Search GitHub repos…" id="gh-search" onkeyup="searchGH(event)">
+        </div>
+        <div class="side-list" id="gh-list">
+          <div class="empty-state"><span class="empty-icon">🔐</span>Connect GitHub CLI to browse repos</div>
+        </div>
+      </div>
+
+      <!-- Clone panel -->
+      <div class="side-panel hidden" id="panel-clone">
+        <div style="padding:12px;">
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.6;">
+            Clone any public or private repo via GitHub CLI
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <input type="text" id="clone-input"
+              style="padding:8px 10px;background:var(--elevated);border:1px solid var(--border-soft);border-radius:6px;color:var(--text);font-size:12px;font-family:var(--font-mono);outline:none;"
+              placeholder="owner/repo or full URL"
+              onkeyup="e => e.key==='Enter' && cloneRepo()">
+            <button onclick="cloneRepo()"
+              style="padding:8px;background:linear-gradient(135deg,var(--plasma-3),var(--plasma-2));border:none;border-radius:6px;color:#fff;font-size:12px;cursor:pointer;font-family:var(--font-mono);">
+              ⬇ Clone Repository
+            </button>
+          </div>
+          <div id="clone-status" style="margin-top:10px;font-size:11px;color:var(--text-subtle);"></div>
+        </div>
+        <div style="padding:0 12px;">
+          <div style="font-size:10px;color:var(--text-subtle);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;">Recent Remote Repos</div>
+          <div id="gh-clone-list" style="display:flex;flex-direction:column;gap:5px;">
+            <div class="empty-state" style="padding:12px 0;">Load GitHub tab first</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TERMINAL ────────────────────────────────── -->
+    <div id="terminal-panel">
+      <div class="terminal-bar">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="var(--plasma-1)" style="opacity:.7;">
+          <path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM5.22 6.03a.75.75 0 0 0-1.06-1.06L1.94 7.19a.75.75 0 0 0 0 1.06l2.22 2.22a.75.75 0 1 0 1.06-1.06L3.81 7.72l1.41-1.69Zm5.56-1.06a.75.75 0 1 0-1.06 1.06l1.41 1.69-1.41 1.41a.75.75 0 1 0 1.06 1.06l2.22-2.22a.75.75 0 0 0 0-1.06l-2.22-2.22ZM9 11.75a.75.75 0 0 0-1.5 0v.5a.75.75 0 0 0 1.5 0v-.5Z"/>
+        </svg>
+        <span class="terminal-session-name">Session: <span id="active-session-name">none</span></span>
+        <div class="terminal-controls">
+          <button class="term-ctrl" onclick="newSession()">+ New</button>
+          <button class="term-ctrl" onclick="clearTerm()">Clear</button>
+          <button class="term-ctrl" onclick="fitTerm()">Fit</button>
+        </div>
+      </div>
+      <div id="term-container">
+        <div id="term-placeholder">
+          <div class="term-placeholder-art">
+   ██████╗   ██╗   ██╗<br>
+  ██╔════╝  ╚██╗ ██╔╝<br>
+  ╚█████╗    ╚████╔╝ <br>
+   ╚════██╗   ╚██╔╝  <br>
+  ██████╔╝    ██║   <br>
+  ╚═════╝     ╚═╝
+          </div>
+          <div class="term-placeholder-hint">Select a repo from the sidebar to open a Kilo session</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AI CHAT ─────────────────────────────────── -->
+    <div id="chat-panel">
+      <div class="chat-header">
+        <div class="chat-avatar">K</div>
+        <div>
+          <div class="chat-title">Kilo Agent</div>
+          <div class="chat-subtitle">SYS CORE AI · 500+ models</div>
+        </div>
+        <div class="chat-model-badge">kilo.ai</div>
+      </div>
+
+      <div id="chat-messages">
+        <!-- Initial welcome message -->
+      </div>
+
+      <div class="chat-quick-cmds" id="quick-cmds">
+        <span class="qcmd" onclick="quickCmd('clone')">⬇ clone</span>
+        <span class="qcmd" onclick="quickCmd('open')">▶ open</span>
+        <span class="qcmd" onclick="quickCmd('sync')">↻ sync</span>
+        <span class="qcmd" onclick="quickCmd('push')">↑ push</span>
+        <span class="qcmd" onclick="quickCmd('remote')">⚡ remote</span>
+        <span class="qcmd" onclick="quickCmd('sessions')">⬡ sessions</span>
+        <span class="qcmd" onclick="quickCmd('help')">? help</span>
+      </div>
+
+      <div id="chat-input-bar">
+        <textarea id="chat-input" rows="1" placeholder="Ask the Kilo agent…"
+          onkeydown="chatKey(event)" oninput="autoResize(this)"></textarea>
+        <button id="chat-send" onclick="sendChat()" title="Send">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="white">
+            <path d="M1.958 1.037a.5.5 0 0 1 .52-.054L14.478 7.5a.5.5 0 0 1 0 .9L2.478 14.917a.5.5 0 0 1-.703-.576L3.5 8.5 1.775 2.159a.5.5 0 0 1 .183-.614ZM4.5 9l-1.54 5.543L13.11 8.5 2.96 3.097 4.5 7.5 9 8.5a.5.5 0 0 1 0 .98L4.5 9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL
+════════════════════════════════════════════════════ -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-title">↑ Push — <span id="modal-repo-name">repo</span></div>
+    <input class="modal-input" id="commit-msg" type="text"
+      placeholder="Commit message (optional)"
+      onkeyup="e => e.key==='Enter' && confirmPush()">
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn primary" onclick="confirmPush()">Push Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     TOASTS
+════════════════════════════════════════════════════ -->
+<div id="toast-area"></div>
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════ -->
+<script>
+// ──────────────────────────────────────────────────
+//  PLASMA CANVAS
+// ──────────────────────────────────────────────────
+(function initPlasma() {
+  const canvas = document.getElementById('plasma-canvas');
+  const ctx    = canvas.getContext('2d');
+  const header = document.getElementById('plasma-header');
+
+  function resize() {
+    canvas.width  = header.offsetWidth;
+    canvas.height = header.offsetHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const NUM = 70;
+  const particles = Array.from({ length: NUM }, () => ({
+    x    : Math.random() * canvas.width,
+    y    : Math.random() * canvas.height,
+    vx   : (Math.random() - 0.5) * 0.7,
+    vy   : (Math.random() - 0.5) * 0.7,
+    r    : Math.random() * 1.8 + 0.6,
+    hue  : Math.random() * 50 + 190,   // 190-240: cyan → blue
+    alpha: Math.random() * 0.5 + 0.15,
+    phase: Math.random() * Math.PI * 2,
+    speed: Math.random() * 0.008 + 0.003,
+  }));
+
+  let t = 0;
+  function draw() {
+    t += 0.008;
+
+    // Fade trail
+    ctx.fillStyle = 'rgba(1,4,9,0.18)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw particles
+    particles.forEach(p => {
+      p.x += p.vx + Math.sin(t + p.phase) * 0.35;
+      p.y += p.vy + Math.cos(t * 0.7 + p.phase) * 0.2;
+      if (p.x < -10) p.x = canvas.width + 10;
+      if (p.x > canvas.width  + 10) p.x = -10;
+      if (p.y < -10) p.y = canvas.height + 10;
+      if (p.y > canvas.height + 10) p.y = -10;
+
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 10);
+      g.addColorStop(0, `hsla(${p.hue},100%,65%,${p.alpha})`);
+      g.addColorStop(1, `hsla(${p.hue},100%,65%,0)`);
+      ctx.beginPath();
+      ctx.fillStyle = g;
+      ctx.arc(p.x, p.y, p.r * 10, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Connection lines
+    for (let i = 0; i < NUM; i++) {
+      for (let j = i + 1; j < NUM; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const d  = Math.sqrt(dx * dx + dy * dy);
+        if (d < 90) {
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(0,180,255,${(1 - d / 90) * 0.22})`;
+          ctx.lineWidth   = 0.5;
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ──────────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────────
+let activeSession  = null;
+let term           = null;
+let fitAddon       = null;
+let ws             = null;
+let localRepos     = [];
+let pushTarget     = null;
+let sysInfo        = {};
+let chatHistory    = [];
+
+// ──────────────────────────────────────────────────
+//  TOAST
+// ──────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-area').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+// ──────────────────────────────────────────────────
+//  API HELPERS
+// ──────────────────────────────────────────────────
+const api = (path, opts = {}) => fetch(path, {
+  headers: { 'Content-Type': 'application/json' },
+  ...opts,
+  body: opts.body ? JSON.stringify(opts.body) : undefined,
+}).then(r => r.json());
+
+// ──────────────────────────────────────────────────
+//  SIDEBAR TABS
+// ──────────────────────────────────────────────────
+function sideTab(name) {
+  ['local','github','clone'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+    document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== name);
+  });
+  if (name === 'github') loadGHRepos();
+  if (name === 'clone')  loadCloneQuick();
+}
+
+// ──────────────────────────────────────────────────
+//  LOAD SYSTEM INFO
+// ──────────────────────────────────────────────────
+async function loadInfo() {
+  try {
+    sysInfo = await api('/api/info');
+    document.getElementById('sb-host').textContent    = sysInfo.hostname || '—';
+    document.getElementById('sb-space').textContent   = sysInfo.workspace || '—';
+    document.getElementById('pill-port').textContent  = sysInfo.port || '8085';
+    document.getElementById('pill-space-label').textContent = (sysInfo.workspace || '').split('/').pop();
+
+    if (sysInfo.ghAuth === 'authenticated') {
+      const pill = document.getElementById('pill-gh');
+      pill.classList.add('active');
+      pill.querySelector('.dot').style.background = 'var(--success)';
+      pill.querySelector('.dot').style.boxShadow  = '0 0 6px var(--success)';
+      document.getElementById('sb-gh').textContent = 'authenticated';
+      document.getElementById('sb-gh').style.color = 'var(--success)';
+    } else {
+      document.getElementById('sb-gh').textContent = 'not auth';
+      document.getElementById('sb-gh').style.color = 'var(--warn)';
+    }
+  } catch {}
+}
+
+// ──────────────────────────────────────────────────
+//  LOCAL REPOS
+// ──────────────────────────────────────────────────
+const LANG_COLORS = { JavaScript:'#f1e05a', TypeScript:'#3178c6', Python:'#3572A5', Go:'#00ADD8', Rust:'#dea584', Java:'#b07219', 'C++':'#f34b7d', Shell:'#89e051', HTML:'#e34c26', CSS:'#563d7c', Ruby:'#701516', Swift:'#F05138', Kotlin:'#7F52FF' };
+
+async function loadLocalRepos() {
+  try {
+    localRepos = await api('/api/local-repos');
+    document.getElementById('sb-repos').textContent = localRepos.length;
+    renderLocalRepos(localRepos);
+  } catch { console.error('Local repos failed'); }
+}
+
+function renderLocalRepos(repos) {
+  const list = document.getElementById('local-list');
+  if (!repos.length) {
+    list.innerHTML = `<div class="empty-state"><span class="empty-icon">📂</span>No repos in workspace.<br>Clone one from the GitHub tab.</div>`;
+    return;
+  }
+  list.innerHTML = repos.map(r => `
+    <div class="repo-card" onclick="openRepo('${r.name}')">
+      <div class="repo-header">
+        <span class="repo-name">${r.name}</span>
+        ${r.branch ? `<span class="branch-badge">${r.branch}</span>` : ''}
+        ${r.status === 'dirty' ? `<span class="dirty-badge">●</span>` : ''}
+      </div>
+      <div class="repo-actions">
+        <button class="btn-xs btn-open"  onclick="event.stopPropagation();openRepo('${r.name}')">▶ Open</button>
+        ${r.hasGit ? `
+          <button class="btn-xs btn-sync" onclick="event.stopPropagation();syncRepo('${r.name}')">↻ Sync</button>
+          <button class="btn-xs btn-push" onclick="event.stopPropagation();showPushModal('${r.name}')">↑ Push</button>
+        ` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterLocal(q) {
+  renderLocalRepos(localRepos.filter(r => r.name.toLowerCase().includes(q.toLowerCase())));
+}
+
+// ──────────────────────────────────────────────────
+//  SESSIONS
+// ──────────────────────────────────────────────────
+async function loadSessions() {
+  try {
+    const sessions = await api('/api/sessions');
+    document.getElementById('sb-sessions').textContent = sessions.length;
+    const list = document.getElementById('sessions-list');
+    if (!sessions.length) {
+      list.innerHTML = `<div class="empty-state" style="padding:8px 12px;">No active sessions</div>`;
+      return;
+    }
+    list.innerHTML = sessions.map(s => `
+      <div class="session-card ${s.name === activeSession ? 'active-session' : ''}" onclick="attachSession('${s.name}')">
+        <span class="session-pulse"></span>
+        <span class="session-name">${s.name.replace('kilo_','')}</span>
+        <span class="session-meta">${s.windows}w</span>
+        <button class="session-kill" onclick="event.stopPropagation();killSession('${s.name}')">✕</button>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+// ──────────────────────────────────────────────────
+//  GITHUB REPOS
+// ──────────────────────────────────────────────────
+async function loadGHRepos(q = '') {
+  const list = document.getElementById('gh-list');
+  list.innerHTML = `<div class="empty-state"><span class="loading-dots">Loading</span></div>`;
+  try {
+    const repos = await api(`/api/gh/repos?search=${encodeURIComponent(q)}&limit=50`);
+    if (!repos.length || repos.error) {
+      list.innerHTML = `<div class="empty-state"><span class="empty-icon">🔐</span>Run <code>gh auth login</code> in terminal to connect GitHub</div>`;
+      return;
+    }
+    const cloneList = document.getElementById('gh-clone-list');
+    const cards = repos.map(r => `
+      <div class="repo-card">
+        <div class="repo-header">
+          <span class="repo-name">${r.name}</span>
+          <span class="${r.isPrivate ? 'repo-private' : 'repo-public'}">${r.isPrivate ? '🔒 private' : 'public'}</span>
+        </div>
+        ${r.description ? `<div class="repo-desc">${r.description.slice(0,80)}</div>` : ''}
+        <div class="repo-meta" style="margin-top:4px;">
+          ${r.language ? `<span class="repo-lang"><span class="lang-dot" style="background:${LANG_COLORS[r.language]||'var(--border)'}"></span>${r.language}</span>` : ''}
+          ${r.stargazerCount ? `<span>⭐ ${r.stargazerCount}</span>` : ''}
+          ${r.forkCount ? `<span>⑂ ${r.forkCount}</span>` : ''}
+        </div>
+        <div class="repo-actions" style="opacity:1;margin-top:6px;">
+          <button class="btn-xs btn-clone" onclick="cloneFromGH('${r.url}','${r.name}')">⬇ Clone</button>
+          <button class="btn-xs btn-open"  onclick="openGHRepo('${r.url}')">↗ GitHub</button>
+        </div>
+      </div>
+    `).join('');
+    list.innerHTML = cards;
+    if (cloneList) cloneList.innerHTML = cards;
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state">GH CLI not available. Install with: <code>apt install gh</code></div>`;
+  }
+}
+
+let ghSearchTimer;
+function searchGH(e) {
+  clearTimeout(ghSearchTimer);
+  ghSearchTimer = setTimeout(() => loadGHRepos(e.target.value), 400);
+}
+
+async function cloneFromGH(url, name) {
+  toast(`Cloning ${name}…`, 'info');
+  const res = await api('/api/gh/clone', { method: 'POST', body: { repo: url } });
+  if (res.success) {
+    toast(res.alreadyExists ? `${name} already in workspace` : `✓ Cloned ${name}`, 'success');
+    loadLocalRepos();
+  } else {
+    toast(`✗ Clone failed: ${res.error}`, 'error');
+  }
+}
+
+function openGHRepo(url) { window.open(url, '_blank'); }
+
+function loadCloneQuick() {
+  const stored = document.getElementById('gh-list').innerHTML;
+  if (stored && !stored.includes('Loading')) {
+    document.getElementById('gh-clone-list').innerHTML = stored;
+  }
+}
+
+async function cloneRepo() {
+  const input = document.getElementById('clone-input').value.trim();
+  if (!input) return;
+  const status = document.getElementById('clone-status');
+  status.textContent = 'Cloning…';
+  const res = await api('/api/gh/clone', { method: 'POST', body: { repo: input } });
+  if (res.success) {
+    status.style.color = 'var(--success)';
+    status.textContent = res.alreadyExists ? '✓ Already in workspace' : `✓ Cloned to ${res.path}`;
+    document.getElementById('clone-input').value = '';
+    loadLocalRepos();
+  } else {
+    status.style.color = 'var(--danger)';
+    status.textContent = `✗ ${res.error}`;
+  }
+}
+
+// ──────────────────────────────────────────────────
+//  OPEN / SESSIONS
+// ──────────────────────────────────────────────────
+async function openRepo(name) {
+  const res = await api('/api/start-kilo', { method: 'POST', body: { repoName: name } });
+  if (res.success) {
+    toast(`${res.fresh ? '▶ Started' : '↻ Attached to'} ${res.session}`, 'success');
+    attachSession(res.session);
+    loadSessions();
+  } else {
+    toast(`✗ ${res.error}`, 'error');
+  }
+}
+
+function attachSession(session) {
+  activeSession = session;
+  document.getElementById('active-session-name').textContent = session;
+  document.querySelectorAll('.session-card').forEach(c => {
+    c.classList.toggle('active-session', c.textContent.includes(session.replace('kilo_','')));
+  });
+
+  const pill = document.getElementById('pill-ws');
+  pill.classList.add('plasma');
+
+  // Init or reconnect xterm
+  const container = document.getElementById('term-container');
+  document.getElementById('term-placeholder').style.display = 'none';
+
+  if (!term) {
+    term = new Terminal({
+      theme: {
+        background   : '#010409',
+        foreground   : '#c9d1d9',
+        cursor       : '#00d4ff',
+        selectionBackground: 'rgba(0,212,255,0.25)',
+        black: '#0d1117', red: '#f85149', green: '#3fb950', yellow: '#d29922',
+        blue: '#58a6ff', magenta: '#bc8cff', cyan: '#39c5cf', white: '#c9d1d9',
+        brightBlack: '#484f58', brightRed: '#ff7b72', brightGreen: '#56d364',
+        brightYellow: '#e3b341', brightBlue: '#79c0ff', brightMagenta: '#d2a8ff',
+        brightCyan: '#56d4dd', brightWhite: '#f0f6fc',
+      },
+      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+      fontSize: 13,
+      lineHeight: 1.45,
+      cursorBlink: true,
+      cursorStyle: 'block',
+      allowTransparency: true,
+    });
+    fitAddon = new FitAddon.FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(container);
+  }
+
+  fitTerm();
+
+  if (ws) { try { ws.close(); } catch {} }
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const { cols, rows } = term;
+  ws = new WebSocket(`${protocol}//${location.host}/api/kilo-stream?session=${session}&cols=${cols}&rows=${rows}`);
+  ws.onopen    = ()  => {
+    pill.classList.add('active');
+    term.write('\r\n\x1b[1;36m  ⚡ Connected to session: \x1b[1;33m' + session + '\x1b[0m\r\n\r\n');
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'data') term.write(msg.data);
+  };
+  ws.onclose   = ()  => {
+    pill.classList.remove('active');
+    term.write('\r\n\x1b[1;31m  ✗ Session disconnected\x1b[0m\r\n');
+  };
+  term.onData(data => ws && ws.readyState === 1 && ws.send(JSON.stringify({ type: 'input', data })));
+  term.onResize(({ cols, rows }) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ type: 'resize', cols, rows })));
+}
+
+function newSession() {
+  const name = prompt('Session name (repo folder):');
+  if (name) openRepo(name);
+}
+
+async function killSession(name) {
+  if (!confirm(`Kill session ${name}?`)) return;
+  await api('/api/kill-session', { method: 'POST', body: { sessionName: name } });
+  if (activeSession === name) {
+    activeSession = null;
+    document.getElementById('active-session-name').textContent = 'none';
+    if (ws) ws.close();
+  }
+  toast(`Killed ${name}`, 'warn');
+  loadSessions();
+}
+
+function clearTerm() { if (term) term.clear(); }
+function fitTerm()   {
+  if (fitAddon) {
+    try { fitAddon.fit(); } catch {}
+  }
+}
+
+// ──────────────────────────────────────────────────
+//  GIT OPS
+// ──────────────────────────────────────────────────
+async function syncRepo(name) {
+  toast(`Syncing ${name}…`);
+  const res = await api('/api/gh/sync', { method: 'POST', body: { repoName: name } });
+  if (res.success) {
+    toast(`✓ ${name}: ${res.output || 'up to date'}`, 'success');
+    loadLocalRepos();
+  } else {
+    toast(`✗ Sync failed: ${res.error}`, 'error');
+  }
+}
+
+function showPushModal(name) {
+  pushTarget = name;
+  document.getElementById('modal-repo-name').textContent = name;
+  document.getElementById('commit-msg').value = '';
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('commit-msg').focus(), 100);
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); pushTarget = null; }
+
+async function confirmPush() {
+  if (!pushTarget) return;
+  const msg = document.getElementById('commit-msg').value.trim();
+  closeModal();
+  toast(`Pushing ${pushTarget}…`);
+  const res = await api('/api/gh/push', { method: 'POST', body: { repoName: pushTarget, message: msg } });
+  if (res.success) {
+    toast(`✓ Pushed ${pushTarget}`, 'success');
+    loadLocalRepos();
+  } else {
+    toast(`✗ Push failed: ${res.error}`, 'error');
+  }
+}
+
+// ──────────────────────────────────────────────────
+//  REMOTE URL
+// ──────────────────────────────────────────────────
+async function copyRemoteURL() {
+  const url = sysInfo.remoteUrl || `http://0.0.0.0:8085`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(`📋 Copied: ${url}`, 'success');
+  } catch {
+    prompt('Remote URL:', url);
+  }
+}
+
+// ──────────────────────────────────────────────────
+//  AI CHAT
+// ──────────────────────────────────────────────────
+function addMsg(role, content, time) {
+  const msgs  = document.getElementById('chat-messages');
+  const el    = document.createElement('div');
+  el.className= `msg ${role}`;
+  el.innerHTML = `
+    <div class="msg-avatar">${role === 'ai' ? 'K' : 'U'}</div>
+    <div>
+      <div class="msg-bubble"><div class="msg-content">${formatMsgContent(content)}</div></div>
+      <div class="msg-time">${time || new Date().toLocaleTimeString()}</div>
+    </div>
+  `;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function formatMsgContent(text) {
+  return text
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/```([\s\S]*?)```/g, '<pre>$1</pre>')
+    .replace(/\n/g, '<br>');
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chat-messages');
+  const el   = document.createElement('div');
+  el.className = 'msg ai'; el.id = 'typing-indicator';
+  el.innerHTML = `<div class="msg-avatar">K</div><div class="msg-bubble typing-bubble"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hideTyping() { document.getElementById('typing-indicator')?.remove(); }
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  autoResize(input);
+
+  addMsg('user', text);
+  showTyping();
+
+  await new Promise(r => setTimeout(r, 400 + Math.random() * 400));
+
+  const res = await api('/api/chat', { method: 'POST', body: { prompt: text, history: chatHistory } });
+  hideTyping();
+  addMsg('ai', res.reply || '…', res.timestamp ? new Date(res.timestamp).toLocaleTimeString() : null);
+  chatHistory.push({ role:'user', content: text }, { role:'assistant', content: res.reply });
+}
+
+function chatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+}
+
+function quickCmd(cmd) {
+  const prompts = {
+    clone   : 'clone ',
+    open    : 'open ',
+    sync    : 'How do I sync a repo?',
+    push    : 'How do I push changes?',
+    remote  : 'How do I access this remotely?',
+    sessions: 'How do sessions work?',
+    help    : 'help',
+  };
+  const input = document.getElementById('chat-input');
+  input.value = prompts[cmd] || cmd;
+  input.focus();
+  if (!prompts[cmd]?.endsWith(' ')) sendChat();
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+// ──────────────────────────────────────────────────
+//  INIT
+// ──────────────────────────────────────────────────
+window.addEventListener('resize', fitTerm);
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// Welcome message
+addMsg('ai', `Welcome to **SYS CORE // MATRIX** ⚡
+
+I'm your Kilo agent. Here's what you can do:
+
+• **Clone** repos: \`clone owner/repo\`
+• **Open** a session: click any local repo
+• **Sync** changes: ↻ button on repo cards
+• **Push** commits: ↑ button on repo cards
+
+Use the **GitHub tab** to browse and clone from your account. The **Clone tab** lets you paste any URL directly.
+
+Remote access is enabled on port **8085** — click **Remote URL** to copy your network address.`);
+
+// Boot sequence
+(async () => {
+  await loadInfo();
+  await loadLocalRepos();
+  await loadSessions();
+  // Refresh every 30s
+  setInterval(loadSessions,   30000);
+  setInterval(loadLocalRepos, 60000);
+})();
+</script>
+</body>
+</html>

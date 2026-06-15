@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kilo // Mobile Agent</title>
+<!-- xterm.js for ANSI parsing -->
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<style>
+  :root { 
+    --void:#010409; --surface:#0d1117; --elevated:#161b22; --border:#30363d; 
+    --text:#c9d1d9; --text-muted:#8b949e;
+    --plasma-1:#00d4ff; --plasma-2:#0070f3; --accent:#58a6ff;
+    --glow-xs: 0 0 8px rgba(0,212,255,.3);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--void); color: var(--text); font-family: 'Inter', system-ui, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  
+  .screen { height: 100%; display: none; flex-direction: column; width: 100%; }
+  .screen.active { display: flex; }
+  
+  header { 
+    padding: 12px 16px; 
+    border-bottom: 1px solid var(--border); 
+    background: var(--surface); 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    box-shadow: var(--glow-xs);
+    z-index: 10;
+  }
+  header h1 { font-size: 16px; margin: 0; color: var(--plasma-1); font-weight: 700; letter-spacing: -0.02em; }
+  
+  .content { flex: 1; overflow-y: auto; padding: 16px; background: var(--void); display: flex; flex-direction: column; gap: 12px; }
+  
+  .card { 
+    background: var(--elevated); 
+    padding: 14px; 
+    border-radius: 12px; 
+    border: 1px solid var(--border); 
+    transition: all 0.2s;
+  }
+  .card.user { align-self: flex-end; background: var(--plasma-2); border-color: var(--plasma-1); color: white; max-width: 85%; }
+  .card.ai { align-self: flex-start; max-width: 90%; border-left: 4px solid var(--plasma-1); white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+  
+  .repo-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 12px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border); }
+  
+  .footer { padding: 12px 16px; background: var(--surface); display: flex; gap: 10px; border-top: 1px solid var(--border); }
+  input { 
+    flex: 1; 
+    background: var(--void); 
+    border: 1px solid var(--border); 
+    padding: 12px 16px; 
+    border-radius: 24px; 
+    color: white; 
+    outline: none; 
+    font-size: 14px;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--plasma-1); }
+  
+  button { 
+    padding: 8px 16px; 
+    border-radius: 20px; 
+    border: none; 
+    background: var(--plasma-2); 
+    color: white; 
+    font-weight: 600; 
+    cursor: pointer;
+    font-size: 13px;
+  }
+  button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+  
+  .status-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(0,212,255,0.1); color: var(--plasma-1); border: 1px solid rgba(0,212,255,0.2); }
+</style>
+</head>
+<body>
+
+<div id="screen-chat" class="screen active">
+  <header>
+    <h1>KILO AI</h1>
+    <button class="secondary" onclick="nav('repo')">Repos</button>
+  </header>
+  <div class="content" id="chat-msgs">
+    <div class="card ai">Welcome to Kilo Mobile. Select a repository to begin or ask me anything.</div>
+  </div>
+  <div class="footer">
+    <input type="text" id="msg-input" placeholder="Type a command or ask..." onkeydown="if(event.key==='Enter') sendChat()">
+    <button onclick="sendChat()">Send</button>
+  </div>
+</div>
+
+<div id="screen-repo" class="screen">
+  <header>
+    <button class="secondary" onclick="nav('chat')">← Chat</button>
+    <h1>REPOSITORIES</h1>
+    <div style="width: 60px"></div>
+  </header>
+  <div class="content" id="repo-list">
+    <div class="card ai">Loading workspaces...</div>
+  </div>
+</div>
+
+<script>
+  let term, ws, activeSession = null;
+  const msgs = document.getElementById('chat-msgs');
+
+  // Hidden Terminal for ANSI cleaning
+  const terminal = new Terminal();
+  const terminalContainer = document.createElement('div');
+  terminal.open(terminalContainer);
+
+  function nav(s) {
+    document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+    document.getElementById('screen-' + s).classList.add('active');
+    if(s === 'repo') fetchRepos();
+  }
+
+  async function fetchRepos() {
+    const list = document.getElementById('repo-list');
+    try {
+      const [local, gh] = await Promise.all([
+        fetch('/api/local-repos').then(r => r.json()),
+        fetch('/api/gh/repos').then(r => r.json()).catch(() => [])
+      ]);
+      
+      let html = '<div style="font-size:11px; color:var(--text-muted); margin: 8px 0;">LOCAL WORKSPACE</div>';
+      html += local.map(r => `
+        <div class="repo-item">
+          <div>
+            <div style="font-weight:600">${r.name}</div>
+            <div style="font-size:10px; color:var(--text-muted)">${r.branch || 'no branch'}</div>
+          </div>
+          <button onclick="startAgent('${r.name}')">Launch</button>
+        </div>
+      `).join('');
+      
+      if (gh.length) {
+        html += '<div style="font-size:11px; color:var(--text-muted); margin: 16px 0 8px;">GITHUB REPOSITORIES</div>';
+        html += gh.map(r => `
+          <div class="repo-item">
+            <div style="max-width: 60%"><div style="font-weight:600; overflow:hidden; text-overflow:ellipsis;">${r.name}</div></div>
+            <button class="secondary" onclick="cloneRepo('${r.url}')">Clone</button>
+          </div>
+        `).join('');
+      }
+      list.innerHTML = html;
+    } catch (e) {
+      list.innerHTML = '<div class="card ai">Error loading repositories.</div>';
+    }
+  }
+
+  async function cloneRepo(url) {
+    alert('Cloning starting...');
+    const res = await fetch('/api/gh/clone', { 
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ repo: url }) 
+    }).then(r => r.json());
+    if(res.success) fetchRepos();
+  }
+
+  async function startAgent(repoName) {
+    const promptValue = prompt(`What should Kilo do in ${repoName}?`, "refactor this code");
+    
+    const res = await fetch('/api/start-kilo', { 
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ repoName }) 
+    }).then(r => r.json());
+    
+    activeSession = res.session;
+    nav('chat');
+    renderMessage(`Opening ${repoName}...`, 'ai');
+    
+    connectWS(activeSession, promptValue);
+  }
+
+  function connectWS(session, initialPrompt) {
+    if(ws) ws.close();
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/api/kilo-stream?session=${session}&cols=100&rows=30`);
+    
+    let currentAiBubble = null;
+
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if(msg.type === 'data') {
+        // Use xterm to process ANSI then extract plain text
+        terminal.write(msg.data);
+        
+        if(!currentAiBubble) {
+          currentAiBubble = document.createElement('div');
+          currentAiBubble.className = 'card ai';
+          msgs.appendChild(currentAiBubble);
+        }
+        
+        // Clean and update text
+        currentAiBubble.textContent += msg.data; 
+        // Note: For perfect ANSI stripping we'd use a more complex buffer read, 
+        // but textContent + pre-wrap is a good start for agent output.
+        msgs.scrollTop = msgs.scrollHeight;
+      }
+    };
+
+    ws.onopen = () => {
+      if(initialPrompt) {
+        setTimeout(() => {
+          ws.send(JSON.stringify({type:'input', data: `kilo "${initialPrompt}"\n`}));
+        }, 1000);
+      }
+    };
+  }
+
+  async function sendChat() {
+    const input = document.getElementById('msg-input');
+    const val = input.value.trim();
+    if(!val) return;
+    
+    renderMessage(val, 'user');
+    input.value = '';
+
+    if (activeSession && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({type:'input', data: val + '\n'}));
+    } else {
+      const res = await fetch('/api/chat', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ prompt: val })
+      }).then(r => r.json());
+      renderMessage(res.reply, 'ai');
+    }
+  }
+
+  function renderMessage(text, type) {
+    const card = document.createElement('div');
+    card.className = 'card ' + type;
+    card.textContent = text;
+    msgs.appendChild(card);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+</script>
+</body>
+</html>
